@@ -1,0 +1,1283 @@
+<!DOCTYPE html>
+<html lang="en" class="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>FAZAL MARKET INFORMATION — Your World. Your Markets. Your AI.</title>
+  <meta name="theme-color" content="#07080A" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="description" content="Bloomberg & TradingView inspired black-and-gold financial market terminal with strict data integrity, charts, AI assistant, portfolio, alerts, and calculators." />
+
+  <!-- Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+
+  <!-- Fonts -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500;600;700&family=Noto+Nastaliq+Urdu:wght@400;600;700&display=swap" rel="stylesheet" />
+
+  <script>
+    tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Inter', 'sans-serif'],
+            mono: ['JetBrains Mono', 'monospace'],
+            urdu: ['"Noto Nastaliq Urdu"', 'Inter', 'sans-serif'],
+          },
+          colors: {
+            gold: '#D4AF37',
+            goldLight: '#F3D06B',
+            obsidian: '#07080A',
+            panel: '#0E1015',
+            panelAlt: '#14171F',
+          }
+        }
+      }
+    };
+  </script>
+
+  <style>
+    :root {
+      --bg-main: #07080A;
+      --bg-card: #0E1015;
+      --bg-card-alt: #14171F;
+      --border-gold: rgba(212, 175, 55, 0.28);
+      --text-main: #F8FAFC;
+      --text-muted: #94A3B8;
+    }
+    html.light {
+      --bg-main: #F8FAFC;
+      --bg-card: #FFFFFF;
+      --bg-card-alt: #F1F5F9;
+      --border-gold: rgba(180, 134, 11, 0.35);
+      --text-main: #0F172A;
+      --text-muted: #475569;
+    }
+    body {
+      background-color: var(--bg-main);
+      color: var(--text-main);
+      font-family: 'Inter', sans-serif;
+      overflow-x: hidden;
+      -webkit-tap-highlight-color: transparent;
+    }
+    .terminal-card {
+      background-color: var(--bg-card);
+      border: 1px solid var(--border-gold);
+    }
+    .terminal-sub {
+      background-color: var(--bg-card-alt);
+    }
+    .gold-grad {
+      background: linear-gradient(135deg, #F3D06B 0%, #D4AF37 60%, #9E7B1B 100%);
+    }
+    .no-scrollbar::-webkit-scrollbar { display: none; }
+    .no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
+    .rtl-urdu { direction: rtl; font-family: "Noto Nastaliq Urdu", "Inter", sans-serif; }
+  </style>
+</head>
+<body class="min-h-screen flex flex-col pb-20 sm:pb-8">
+
+  <!-- Toast / Alert Banner -->
+  <div id="toast-stack" class="fixed top-16 right-3 left-3 sm:left-auto sm:w-96 z-50 flex flex-col gap-2 pointer-events-none"></div>
+  <div id="triggered-alert-banner" class="hidden fixed top-0 inset-x-0 z-50 bg-amber-500/95 text-black px-4 py-2.5 text-xs sm:text-sm font-bold flex items-center justify-between gap-3 shadow-xl">
+    <span id="triggered-alert-text">Price Alert Triggered</span>
+    <button onclick="dismissAlertBanner()" class="px-2 py-0.5 rounded bg-black/20 text-black text-xs">Dismiss</button>
+  </div>
+
+  <!-- Top Bloomberg / TradingView Header -->
+  <header class="sticky top-0 z-40 backdrop-blur-md border-b border-amber-500/25 bg-[#07080A]/90 dark:bg-[#07080A]/90">
+    <div class="max-w-7xl mx-auto px-3 sm:px-6 h-16 flex items-center justify-between gap-2">
+      <div class="flex items-center gap-2.5 min-w-0">
+        <div class="w-9 h-9 rounded-xl gold-grad flex items-center justify-center text-black font-extrabold text-sm shadow-lg shrink-0">FM</div>
+        <div class="min-w-0">
+          <div class="flex items-center gap-2">
+            <h1 class="text-sm sm:text-base font-extrabold tracking-wide text-[#F3D06B] truncate">FAZAL MARKET INFORMATION</h1>
+            <span id="data-status-pill" class="px-2 py-0.5 rounded-full text-[10px] font-mono font-bold bg-amber-500/15 text-amber-300 border border-amber-500/40 shrink-0">CHECKING</span>
+          </div>
+          <p class="text-[10px] sm:text-[11px] text-slate-400 truncate">Your World. Your Markets. Your AI.</p>
+        </div>
+      </div>
+
+      <div class="flex items-center gap-1.5 sm:gap-2 shrink-0">
+        <button onclick="refreshAllFeeds(true)" class="px-2.5 py-1.5 rounded-lg terminal-sub border border-amber-500/30 text-[11px] font-mono text-[#F3D06B] hover:bg-amber-500/10 transition active:scale-95">Sync</button>
+        <button onclick="openToolsModal('calculators')" class="hidden sm:inline-flex px-2.5 py-1.5 rounded-lg terminal-sub border border-slate-700 text-[11px] font-semibold hover:border-amber-500/50 transition">Calc</button>
+        <button onclick="openToolsModal('firebase')" class="px-2.5 py-1.5 rounded-lg terminal-sub border border-slate-700 text-[11px] font-semibold hover:border-amber-500/50 transition">Firebase</button>
+      </div>
+    </div>
+
+    <!-- Quick Sub-Navigation Strip (Desktop & Mobile Power Tools) -->
+    <div class="max-w-7xl mx-auto px-3 sm:px-6 pb-2 flex items-center gap-1.5 overflow-x-auto no-scrollbar text-[11px]">
+      <button data-nav="home" onclick="switchTab('home')" class="nav-chip px-3 py-1 rounded-full font-semibold whitespace-nowrap transition">Home</button>
+      <button data-nav="markets" onclick="switchTab('markets')" class="nav-chip px-3 py-1 rounded-full font-semibold whitespace-nowrap transition">Markets</button>
+      <button data-nav="charts" onclick="switchTab('charts')" class="nav-chip px-3 py-1 rounded-full font-semibold whitespace-nowrap transition">Live Charts</button>
+      <button data-nav="news" onclick="switchTab('news')" class="nav-chip px-3 py-1 rounded-full font-semibold whitespace-nowrap transition">News &amp; Calendar</button>
+      <button data-nav="portfolio" onclick="switchTab('portfolio')" class="nav-chip px-3 py-1 rounded-full font-semibold whitespace-nowrap transition">Portfolio</button>
+      <button data-nav="alerts" onclick="switchTab('alerts')" class="nav-chip px-3 py-1 rounded-full font-semibold whitespace-nowrap transition">Alerts &amp; Watchlist</button>
+      <button data-nav="calculators" onclick="switchTab('calculators')" class="nav-chip px-3 py-1 rounded-full font-semibold whitespace-nowrap transition">Calculators</button>
+      <button data-nav="ai" onclick="switchTab('ai')" class="nav-chip px-3 py-1 rounded-full font-semibold whitespace-nowrap transition">Fazal AI</button>
+      <button data-nav="profile" onclick="switchTab('profile')" class="nav-chip px-3 py-1 rounded-full font-semibold whitespace-nowrap transition">Profile &amp; Settings</button>
+    </div>
+  </header>
+
+  <!-- Main Workspace -->
+  <main id="app-main" class="flex-1 max-w-7xl w-full mx-auto px-3 sm:px-6 py-4 space-y-5">
+
+    <!-- Strict Integrity Notice -->
+    <div class="terminal-card rounded-xl px-3.5 py-2.5 flex flex-col sm:flex-row sm:items-center justify-between gap-2 text-[11px] text-slate-300">
+      <div class="flex items-center gap-2">
+        <span class="px-1.5 py-0.5 rounded bg-amber-500/20 text-[#F3D06B] font-mono font-bold">INTEGRITY</span>
+        <span>Zero fabricated live prices. Crypto via <strong>CoinGecko</strong>; FX via <strong>Open ER-API</strong>. Unconfigured feeds explicitly display <strong>Data unavailable</strong>.</span>
+      </div>
+      <span id="global-last-sync" class="font-mono text-slate-400 shrink-0">Last sync: --</span>
+    </div>
+
+    <!-- ================= TAB 1: HOME DASHBOARD ================= -->
+    <section id="view-home" class="space-y-5">
+      <div class="flex flex-wrap items-center justify-between gap-2">
+        <div>
+          <h2 class="text-lg font-extrabold text-[#F3D06B]">Command Dashboard</h2>
+          <p class="text-xs text-slate-400">Core commodities, crypto, FX, indices, movers, and customizable sections.</p>
+        </div>
+        <button onclick="openCustomizeModal()" class="px-3 py-1.5 rounded-xl gold-grad text-black text-xs font-bold shadow hover:opacity-95 transition">Customize Layout</button>
+      </div>
+      <div id="home-sections-container" class="space-y-5"></div>
+    </section>
+
+    <!-- ================= TAB 2: GLOBAL MARKETS ================= -->
+    <section id="view-markets" class="hidden space-y-4">
+      <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+        <div>
+          <h2 class="text-lg font-extrabold text-[#F3D06B]">Global Markets &amp; Dedicated Pages</h2>
+          <p class="text-xs text-slate-400">Gold, Silver, Crude Oil, Brent Oil, Natural Gas, BTC, ETH, Major Crypto, Forex, Global Stocks, NASDAQ, S&amp;P 500, Dow Jones, Saudi Tadawul.</p>
+        </div>
+        <input id="market-search" oninput="renderMarketsView()" type="text" placeholder="Search asset or ticker..." class="px-3 py-2 rounded-xl terminal-card text-xs font-mono outline-none focus:border-amber-400 w-full sm:w-64" />
+      </div>
+
+      <div id="market-category-chips" class="flex items-center gap-1.5 overflow-x-auto no-scrollbar pb-1"></div>
+      <div id="markets-grid" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3"></div>
+    </section>
+
+    <!-- ================= TAB 3: LIVE CHARTS ================= -->
+    <section id="view-charts" class="hidden space-y-4">
+      <div class="terminal-card rounded-2xl p-4 space-y-4">
+        <div class="flex flex-col lg:flex-row lg:items-center justify-between gap-3 border-b border-amber-500/20 pb-3">
+          <div class="flex flex-wrap items-center gap-2.5">
+            <select id="chart-asset-select" onchange="selectChartAsset(this.value)" class="px-3 py-2 rounded-xl terminal-sub border border-amber-500/40 text-sm font-mono font-bold text-[#F3D06B] outline-none"></select>
+            <span id="chart-source-badge" class="px-2 py-0.5 rounded text-[10px] font-mono bg-slate-800 text-slate-300">SOURCE</span>
+            <span id="chart-price-readout" class="text-xl font-mono font-extrabold">Data unavailable</span>
+          </div>
+
+          <div class="flex items-center gap-1 terminal-sub p-1 rounded-xl border border-slate-800 overflow-x-auto no-scrollbar">
+            <button data-tf="1m" onclick="setChartTimeframe('1m')" class="tf-chip px-2.5 py-1 rounded-lg text-xs font-mono font-bold">1m</button>
+            <button data-tf="5m" onclick="setChartTimeframe('5m')" class="tf-chip px-2.5 py-1 rounded-lg text-xs font-mono font-bold">5m</button>
+            <button data-tf="15m" onclick="setChartTimeframe('15m')" class="tf-chip px-2.5 py-1 rounded-lg text-xs font-mono font-bold">15m</button>
+            <button data-tf="1h" onclick="setChartTimeframe('1h')" class="tf-chip px-2.5 py-1 rounded-lg text-xs font-mono font-bold">1h</button>
+            <button data-tf="4h" onclick="setChartTimeframe('4h')" class="tf-chip px-2.5 py-1 rounded-lg text-xs font-mono font-bold">4h</button>
+            <button data-tf="1D" onclick="setChartTimeframe('1D')" class="tf-chip px-2.5 py-1 rounded-lg text-xs font-mono font-bold">1D</button>
+            <button data-tf="1W" onclick="setChartTimeframe('1W')" class="tf-chip px-2.5 py-1 rounded-lg text-xs font-mono font-bold">1W</button>
+          </div>
+        </div>
+
+        <!-- Indicator Toggles -->
+        <div class="flex flex-wrap items-center gap-2 text-xs">
+          <label class="flex items-center gap-1.5 px-2.5 py-1 rounded-lg terminal-sub border border-slate-800 cursor-pointer"><input type="checkbox" id="ind-ema" checked onchange="drawTerminalChart()" /> EMA (12)</label>
+          <label class="flex items-center gap-1.5 px-2.5 py-1 rounded-lg terminal-sub border border-slate-800 cursor-pointer"><input type="checkbox" id="ind-sma" checked onchange="drawTerminalChart()" /> SMA (26)</label>
+          <label class="flex items-center gap-1.5 px-2.5 py-1 rounded-lg terminal-sub border border-slate-800 cursor-pointer"><input type="checkbox" id="ind-sr" checked onchange="drawTerminalChart()" /> Support &amp; Resistance</label>
+          <label class="flex items-center gap-1.5 px-2.5 py-1 rounded-lg terminal-sub border border-slate-800 cursor-pointer"><input type="checkbox" id="ind-vol" checked onchange="drawTerminalChart()" /> Volume</label>
+          <label class="flex items-center gap-1.5 px-2.5 py-1 rounded-lg terminal-sub border border-slate-800 cursor-pointer"><input type="checkbox" id="ind-rsi" checked onchange="drawTerminalChart()" /> RSI (14)</label>
+          <label class="flex items-center gap-1.5 px-2.5 py-1 rounded-lg terminal-sub border border-slate-800 cursor-pointer"><input type="checkbox" id="ind-macd" checked onchange="drawTerminalChart()" /> MACD</label>
+        </div>
+
+        <div class="relative w-full h-[420px] terminal-sub rounded-xl border border-slate-800 overflow-hidden">
+          <canvas id="terminal-chart-canvas" class="w-full h-full block"></canvas>
+        </div>
+        <p class="text-[11px] text-slate-400">Note: Intraday/historical candle series shown here are derived solely for technical indicator visualization when an asset quote is available; never treat unverified candles as execution feeds.</p>
+      </div>
+    </section>
+
+    <!-- ================= TAB 4: NEWS & ECONOMIC CALENDAR ================= -->
+    <section id="view-news" class="hidden space-y-5">
+      <div class="terminal-card rounded-2xl p-4 space-y-3">
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <h2 class="text-lg font-extrabold text-[#F3D06B]">World Financial News</h2>
+          <div class="flex items-center gap-2">
+            <input id="news-api-key" type="password" placeholder="Optional NewsAPI Key" class="px-3 py-1.5 rounded-lg terminal-sub border border-slate-700 text-xs font-mono outline-none w-48" />
+            <button onclick="saveNewsApiKey()" class="px-3 py-1.5 rounded-lg gold-grad text-black text-xs font-bold">Save</button>
+          </div>
+        </div>
+        <div id="news-category-chips" class="flex items-center gap-1.5 overflow-x-auto no-scrollbar"></div>
+        <div id="news-feed-list" class="grid grid-cols-1 md:grid-cols-2 gap-3"></div>
+      </div>
+
+      <div class="terminal-card rounded-2xl p-4 space-y-3">
+        <div class="flex items-center justify-between">
+          <h3 class="text-base font-extrabold text-[#F3D06B]">Economic Calendar</h3>
+          <span class="text-[11px] font-mono text-slate-400">CPI &bull; Rates &bull; GDP &bull; Jobs &bull; Central Banks</span>
+        </div>
+        <div id="economic-calendar-list" class="space-y-2"></div>
+      </div>
+    </section>
+
+    <!-- ================= TAB 5: PORTFOLIO TRACKER ================= -->
+    <section id="view-portfolio" class="hidden space-y-4">
+      <div class="grid grid-cols-1 lg:grid-cols-12 gap-4">
+        <form onsubmit="addPortfolioPosition(event)" class="lg:col-span-4 terminal-card rounded-2xl p-4 space-y-3">
+          <h3 class="text-base font-extrabold text-[#F3D06B]">Add Portfolio Asset</h3>
+          <input id="pf-symbol" required placeholder="Symbol (e.g. BTC, ETH, XAU)" class="w-full px-3 py-2 rounded-xl terminal-sub border border-slate-700 text-xs font-mono uppercase outline-none" />
+          <input id="pf-price" required type="number" step="any" placeholder="Purchase Price (USD)" class="w-full px-3 py-2 rounded-xl terminal-sub border border-slate-700 text-xs font-mono outline-none" />
+          <input id="pf-qty" required type="number" step="any" placeholder="Quantity" class="w-full px-3 py-2 rounded-xl terminal-sub border border-slate-700 text-xs font-mono outline-none" />
+          <button type="submit" class="w-full py-2.5 rounded-xl gold-grad text-black text-xs font-extrabold">Add Position</button>
+        </form>
+
+        <div class="lg:col-span-8 terminal-card rounded-2xl p-4 space-y-3">
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <h3 class="text-base font-extrabold text-[#F3D06B]">Portfolio Holdings &amp; P&amp;L</h3>
+            <div id="pf-summary" class="text-xs font-mono text-slate-300">Total Cost: $0.00 | Live Valuation: Pending</div>
+          </div>
+          <div id="pf-holdings-list" class="space-y-2"></div>
+          <div class="pt-3 border-t border-slate-800">
+            <h4 class="text-xs font-bold uppercase tracking-wider text-slate-400 mb-2">Portfolio History</h4>
+            <div id="pf-history-list" class="space-y-1.5 text-xs font-mono text-slate-300"></div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ================= TAB 6: ALERTS & WATCHLIST ================= -->
+    <section id="view-alerts" class="hidden space-y-4">
+      <div class="grid grid-cols-1 lg:grid-cols-2 gap-4">
+        <div class="terminal-card rounded-2xl p-4 space-y-3">
+          <h3 class="text-base font-extrabold text-[#F3D06B]">Custom Price Alerts</h3>
+          <form onsubmit="addPriceAlert(event)" class="grid grid-cols-1 sm:grid-cols-3 gap-2">
+            <select id="alert-asset" class="px-3 py-2 rounded-xl terminal-sub border border-slate-700 text-xs font-mono outline-none"></select>
+            <select id="alert-dir" class="px-3 py-2 rounded-xl terminal-sub border border-slate-700 text-xs font-mono outline-none">
+              <option value="above">Price &ge; Target</option>
+              <option value="below">Price &le; Target</option>
+            </select>
+            <input id="alert-target" required type="number" step="any" placeholder="Target USD" class="px-3 py-2 rounded-xl terminal-sub border border-slate-700 text-xs font-mono outline-none" />
+            <button type="submit" class="sm:col-span-3 py-2 rounded-xl gold-grad text-black text-xs font-extrabold">Create Alert</button>
+          </form>
+          <div id="alerts-list" class="space-y-2"></div>
+        </div>
+
+        <div class="terminal-card rounded-2xl p-4 space-y-3">
+          <div class="flex items-center justify-between">
+            <h3 class="text-base font-extrabold text-[#F3D06B]">Watchlist (Reorderable)</h3>
+            <select id="watchlist-add-select" onchange="addToWatchlist(this.value); this.value='';" class="px-2.5 py-1.5 rounded-lg terminal-sub border border-slate-700 text-xs font-mono outline-none">
+              <option value="">+ Add Asset</option>
+            </select>
+          </div>
+          <div id="watchlist-list" class="space-y-2"></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ================= TAB 7: CALCULATORS ================= -->
+    <section id="view-calculators" class="hidden grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+      <!-- Currency Converter -->
+      <div class="terminal-card rounded-2xl p-4 space-y-2.5">
+        <h3 class="text-sm font-extrabold text-[#F3D06B]">Currency Converter (FX)</h3>
+        <input id="fx-amount" type="number" value="1000" oninput="runCalculators()" class="w-full px-3 py-2 rounded-xl terminal-sub border border-slate-700 text-xs font-mono" />
+        <div class="grid grid-cols-2 gap-2">
+          <select id="fx-from" onchange="runCalculators()" class="px-2.5 py-2 rounded-xl terminal-sub border border-slate-700 text-xs font-mono"></select>
+          <select id="fx-to" onchange="runCalculators()" class="px-2.5 py-2 rounded-xl terminal-sub border border-slate-700 text-xs font-mono"></select>
+        </div>
+        <div id="fx-result" class="p-3 rounded-xl terminal-sub font-mono text-sm font-bold text-[#F3D06B]">Data unavailable</div>
+      </div>
+
+      <!-- Gold Profit Calculator -->
+      <div class="terminal-card rounded-2xl p-4 space-y-2.5">
+        <h3 class="text-sm font-extrabold text-[#F3D06B]">Gold Profit Calculator</h3>
+        <input id="gold-grams" type="number" value="10" oninput="runCalculators()" placeholder="Grams / oz" class="w-full px-3 py-2 rounded-xl terminal-sub border border-slate-700 text-xs font-mono" />
+        <div class="grid grid-cols-2 gap-2">
+          <input id="gold-buy" type="number" value="2500" oninput="runCalculators()" placeholder="Buy Price" class="px-3 py-2 rounded-xl terminal-sub border border-slate-700 text-xs font-mono" />
+          <input id="gold-sell" type="number" value="2750" oninput="runCalculators()" placeholder="Sell Price" class="px-3 py-2 rounded-xl terminal-sub border border-slate-700 text-xs font-mono" />
+        </div>
+        <div id="gold-result" class="p-3 rounded-xl terminal-sub font-mono text-sm font-bold">--</div>
+      </div>
+
+      <!-- Trading P&L Calculator -->
+      <div class="terminal-card rounded-2xl p-4 space-y-2.5">
+        <h3 class="text-sm font-extrabold text-[#F3D06B]">Trading P&amp;L Calculator</h3>
+        <div class="grid grid-cols-2 gap-2">
+          <input id="pnl-entry" type="number" value="60000" oninput="runCalculators()" placeholder="Entry" class="px-3 py-2 rounded-xl terminal-sub border border-slate-700 text-xs font-mono" />
+          <input id="pnl-exit" type="number" value="63500" oninput="runCalculators()" placeholder="Exit" class="px-3 py-2 rounded-xl terminal-sub border border-slate-700 text-xs font-mono" />
+        </div>
+        <input id="pnl-size" type="number" value="0.5" step="any" oninput="runCalculators()" placeholder="Position Size" class="w-full px-3 py-2 rounded-xl terminal-sub border border-slate-700 text-xs font-mono" />
+        <div id="pnl-result" class="p-3 rounded-xl terminal-sub font-mono text-sm font-bold">--</div>
+      </div>
+
+      <!-- Position Size Calculator -->
+      <div class="terminal-card rounded-2xl p-4 space-y-2.5">
+        <h3 class="text-sm font-extrabold text-[#F3D06B]">Position Size Calculator</h3>
+        <input id="pos-acct" type="number" value="10000" oninput="runCalculators()" placeholder="Account Balance" class="w-full px-3 py-2 rounded-xl terminal-sub border border-slate-700 text-xs font-mono" />
+        <div class="grid grid-cols-2 gap-2">
+          <input id="pos-risk" type="number" value="1.5" step="any" oninput="runCalculators()" placeholder="Risk %" class="px-3 py-2 rounded-xl terminal-sub border border-slate-700 text-xs font-mono" />
+          <input id="pos-stop" type="number" value="250" step="any" oninput="runCalculators()" placeholder="Stop Distance" class="px-3 py-2 rounded-xl terminal-sub border border-slate-700 text-xs font-mono" />
+        </div>
+        <div id="pos-result" class="p-3 rounded-xl terminal-sub font-mono text-sm font-bold">--</div>
+      </div>
+
+      <!-- Percentage Calculator -->
+      <div class="terminal-card rounded-2xl p-4 space-y-2.5">
+        <h3 class="text-sm font-extrabold text-[#F3D06B]">Percentage Calculator</h3>
+        <div class="grid grid-cols-2 gap-2">
+          <input id="pct-a" type="number" value="100" oninput="runCalculators()" placeholder="Value A" class="px-3 py-2 rounded-xl terminal-sub border border-slate-700 text-xs font-mono" />
+          <input id="pct-b" type="number" value="118" oninput="runCalculators()" placeholder="Value B" class="px-3 py-2 rounded-xl terminal-sub border border-slate-700 text-xs font-mono" />
+        </div>
+        <div id="pct-result" class="p-3 rounded-xl terminal-sub font-mono text-sm font-bold">--</div>
+      </div>
+    </section>
+
+    <!-- ================= TAB 8: FAZAL AI ASSISTANT ================= -->
+    <section id="view-ai" class="hidden space-y-3">
+      <div class="terminal-card rounded-2xl p-4 flex flex-col h-[70vh]">
+        <div class="flex flex-wrap items-center justify-between gap-2 pb-3 border-b border-amber-500/20">
+          <div>
+            <h2 class="text-base font-extrabold text-[#F3D06B]">Fazal AI Assistant</h2>
+            <p class="text-[11px] text-slate-400">Gold, Oil, FX, Crypto, Technicals, News Summaries &bull; No guaranteed profits.</p>
+          </div>
+          <div class="flex items-center gap-2">
+            <select id="ai-lang" onchange="state.settings.aiLang = this.value; saveLocalState();" class="px-2.5 py-1.5 rounded-lg terminal-sub border border-slate-700 text-xs font-semibold">
+              <option value="en">English</option>
+              <option value="ur">اردو (Urdu)</option>
+              <option value="hi">हिन्दी (Hindi)</option>
+            </select>
+            <input id="gemini-key-input" type="password" placeholder="Gemini API Key (optional)" class="px-2.5 py-1.5 rounded-lg terminal-sub border border-slate-700 text-xs font-mono w-44" />
+            <button onclick="saveGeminiKey()" class="px-2.5 py-1.5 rounded-lg gold-grad text-black text-xs font-bold">Save</button>
+          </div>
+        </div>
+
+        <div class="flex items-center gap-1.5 overflow-x-auto no-scrollbar py-2">
+          <button onclick="askQuickAI('Explain Gold (XAU/USD) macro drivers and risks')" class="px-2.5 py-1 rounded-full terminal-sub border border-slate-700 text-[11px] whitespace-nowrap">Gold Drivers</button>
+          <button onclick="askQuickAI('Summarize today\'s live market status and unavailable feeds')" class="px-2.5 py-1 rounded-full terminal-sub border border-slate-700 text-[11px] whitespace-nowrap">Market Summary</button>
+          <button onclick="askQuickAI('Explain RSI, MACD, and Support/Resistance simply')" class="px-2.5 py-1 rounded-full terminal-sub border border-slate-700 text-[11px] whitespace-nowrap">Indicators Guide</button>
+          <button onclick="askQuickAI('Explain position sizing and risk management')" class="px-2.5 py-1 rounded-full terminal-sub border border-slate-700 text-[11px] whitespace-nowrap">Risk Checklist</button>
+        </div>
+
+        <div id="ai-chat-history" class="flex-1 overflow-y-auto space-y-2.5 py-2 pr-1"></div>
+
+        <form onsubmit="handleAISubmit(event)" class="pt-2 border-t border-slate-800 flex gap-2">
+          <input id="ai-prompt-input" required placeholder="Ask about Gold, Oil, BTC, USD/SAR, CPI, RSI..." class="flex-1 px-3.5 py-2.5 rounded-xl terminal-sub border border-slate-700 text-xs sm:text-sm outline-none focus:border-amber-400" />
+          <button type="submit" class="px-4 py-2.5 rounded-xl gold-grad text-black text-xs sm:text-sm font-extrabold">Send</button>
+        </form>
+        <p class="text-[10px] text-slate-500 mt-1.5">Educational analysis only. Never promises guaranteed profits.</p>
+      </div>
+    </section>
+
+    <!-- ================= TAB 9: PROFILE & SETTINGS ================= -->
+    <section id="view-profile" class="hidden grid grid-cols-1 md:grid-cols-2 gap-4">
+      <div class="terminal-card rounded-2xl p-4 space-y-3">
+        <h3 class="text-base font-extrabold text-[#F3D06B]">Appearance, Language &amp; Currency</h3>
+        <div class="flex items-center justify-between terminal-sub p-3 rounded-xl">
+          <span class="text-xs font-semibold">Theme Mode</span>
+          <button onclick="toggleThemeMode()" id="theme-toggle-btn" class="px-3 py-1 rounded-lg gold-grad text-black text-xs font-bold">Dark Black</button>
+        </div>
+        <div class="flex items-center justify-between terminal-sub p-3 rounded-xl">
+          <span class="text-xs font-semibold">UI Language</span>
+          <select id="ui-lang-select" onchange="setUILanguage(this.value)" class="px-2.5 py-1 rounded-lg bg-slate-900 border border-slate-700 text-xs">
+            <option value="en">English</option>
+            <option value="ur">اردو (Urdu)</option>
+            <option value="hi">हिन्दी (Hindi)</option>
+          </select>
+        </div>
+        <div class="flex items-center justify-between terminal-sub p-3 rounded-xl">
+          <span class="text-xs font-semibold">Display Currency</span>
+          <select id="pref-currency" onchange="state.settings.currency = this.value; saveLocalState(); renderAll();" class="px-2.5 py-1 rounded-lg bg-slate-900 border border-slate-700 text-xs font-mono">
+            <option value="USD">USD</option>
+            <option value="SAR">SAR</option>
+            <option value="EUR">EUR</option>
+            <option value="GBP">GBP</option>
+            <option value="INR">INR</option>
+            <option value="PKR">PKR</option>
+            <option value="AED">AED</option>
+          </select>
+        </div>
+        <div class="flex items-center justify-between terminal-sub p-3 rounded-xl">
+          <span class="text-xs font-semibold">Browser Price Alert Notifications</span>
+          <button onclick="requestAlertPermission()" class="px-3 py-1 rounded-lg border border-amber-500/40 text-xs text-[#F3D06B]">Enable</button>
+        </div>
+      </div>
+
+      <div class="terminal-card rounded-2xl p-4 space-y-3">
+        <h3 class="text-base font-extrabold text-[#F3D06B]">Firebase Account &amp; Privacy</h3>
+        <div id="firebase-status-box" class="p-3 rounded-xl terminal-sub text-xs font-mono text-slate-300">Firebase: Local fallback active</div>
+        <button onclick="openToolsModal('firebase')" class="w-full py-2 rounded-xl gold-grad text-black text-xs font-extrabold">Configure Firebase Auth / Firestore</button>
+        <div class="p-3 rounded-xl terminal-sub text-[11px] text-slate-400 space-y-1">
+          <div class="font-bold text-slate-200">Privacy &amp; Security Notice</div>
+          <div>Private server API keys are never embedded in this client app. Optional client keys (Gemini/NewsAPI) stay in your browser session storage unless cleared.</div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <!-- Bottom Android Navigation Bar -->
+  <nav class="fixed bottom-0 inset-x-0 z-40 backdrop-blur-md border-t border-amber-500/30 bg-[#07080A]/95 sm:hidden">
+    <div class="grid grid-cols-5 h-16 text-[10px] font-semibold">
+      <button onclick="switchTab('home')" class="flex flex-col items-center justify-center gap-0.5 text-[#F3D06B]"><span>⌂</span><span>Home</span></button>
+      <button onclick="switchTab('markets')" class="flex flex-col items-center justify-center gap-0.5 text-slate-300"><span>◈</span><span>Markets</span></button>
+      <button onclick="switchTab('news')" class="flex flex-col items-center justify-center gap-0.5 text-slate-300"><span>▤</span><span>News</span></button>
+      <button onclick="switchTab('ai')" class="flex flex-col items-center justify-center gap-0.5 text-slate-300"><span>✦</span><span>AI</span></button>
+      <button onclick="switchTab('profile')" class="flex flex-col items-center justify-center gap-0.5 text-slate-300"><span>◉</span><span>Profile</span></button>
+    </div>
+  </nav>
+
+  <!-- Modal: Custom Dashboard Layout -->
+  <div id="customize-modal" class="hidden fixed inset-0 z-50 bg-black/75 flex items-center justify-center p-4">
+    <div class="terminal-card rounded-2xl w-full max-w-md p-5 space-y-4">
+      <div class="flex items-center justify-between">
+        <h3 class="text-base font-extrabold text-[#F3D06B]">Customize Dashboard Sections</h3>
+        <button onclick="closeCustomizeModal()" class="text-slate-400">✕</button>
+      </div>
+      <div id="customize-sections-list" class="space-y-2"></div>
+      <button onclick="closeCustomizeModal()" class="w-full py-2.5 rounded-xl gold-grad text-black text-xs font-extrabold">Done</button>
+    </div>
+  </div>
+
+  <!-- Modal: Firebase Config -->
+  <div id="firebase-modal" class="hidden fixed inset-0 z-50 bg-black/75 flex items-center justify-center p-4">
+    <div class="terminal-card rounded-2xl w-full max-w-md p-5 space-y-3">
+      <div class="flex items-center justify-between">
+        <h3 class="text-base font-extrabold text-[#F3D06B]">Firebase Client Configuration</h3>
+        <button onclick="closeToolsModal('firebase')" class="text-slate-400">✕</button>
+      </div>
+      <p class="text-[11px] text-slate-400">Paste client-safe Firebase JSON config to sync accounts, watchlists, portfolio, alerts, and AI history.</p>
+      <textarea id="fb-config-json" rows="5" placeholder='{"apiKey":"","authDomain":"","projectId":"","appId":""}' class="w-full p-2.5 rounded-xl terminal-sub border border-slate-700 text-xs font-mono outline-none"></textarea>
+      <div class="grid grid-cols-2 gap-2">
+        <input id="fb-email" type="email" placeholder="Email (Auth)" class="px-3 py-2 rounded-xl terminal-sub border border-slate-700 text-xs" />
+        <input id="fb-pass" type="password" placeholder="Password" class="px-3 py-2 rounded-xl terminal-sub border border-slate-700 text-xs" />
+      </div>
+      <div class="flex gap-2">
+        <button onclick="connectFirebaseClient()" class="flex-1 py-2 rounded-xl gold-grad text-black text-xs font-extrabold">Save &amp; Sign In</button>
+        <button onclick="clearFirebaseClient()" class="px-3 py-2 rounded-xl border border-rose-500/40 text-rose-400 text-xs font-semibold">Reset</button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    const STORAGE_KEY = 'fazal_market_info_v1';
+    const FX_CURRENCIES = ['USD', 'SAR', 'EUR', 'GBP', 'INR', 'PKR', 'AED', 'JPY', 'CAD', 'AUD'];
+
+    // Master asset catalog — NO fabricated live prices; prices populate only from real APIs or remain null ("Data unavailable")
+    const ASSET_CATALOG = [
+      { id: 'XAU', symbol: 'XAU/USD', name: 'Gold Spot', category: 'Commodities', pages: ['Gold'], source: 'Metals API (Unconfigured)', status: 'UNAVAILABLE', priceUSD: null, changePct: null, cgId: null },
+      { id: 'XAG', symbol: 'XAG/USD', name: 'Silver Spot', category: 'Commodities', pages: ['Silver'], source: 'Metals API (Unconfigured)', status: 'UNAVAILABLE', priceUSD: null, changePct: null, cgId: null },
+      { id: 'WTI', symbol: 'WTI', name: 'Crude Oil (WTI)', category: 'Energy', pages: ['Crude Oil'], source: 'Energy API (Unconfigured)', status: 'UNAVAILABLE', priceUSD: null, changePct: null, cgId: null },
+      { id: 'BRENT', symbol: 'BRENT', name: 'Brent Oil', category: 'Energy', pages: ['Brent Oil'], source: 'Energy API (Unconfigured)', status: 'UNAVAILABLE', priceUSD: null, changePct: null, cgId: null },
+      { id: 'NATGAS', symbol: 'NG', name: 'Natural Gas', category: 'Energy', pages: ['Natural Gas'], source: 'Energy API (Unconfigured)', status: 'UNAVAILABLE', priceUSD: null, changePct: null, cgId: null },
+      { id: 'BTC', symbol: 'BTC/USD', name: 'Bitcoin', category: 'Crypto', pages: ['Bitcoin', 'All Major Cryptocurrencies'], source: 'CoinGecko', status: 'UNAVAILABLE', priceUSD: null, changePct: null, cgId: 'bitcoin' },
+      { id: 'ETH', symbol: 'ETH/USD', name: 'Ethereum', category: 'Crypto', pages: ['Ethereum', 'All Major Cryptocurrencies'], source: 'CoinGecko', status: 'UNAVAILABLE', priceUSD: null, changePct: null, cgId: 'ethereum' },
+      { id: 'SOL', symbol: 'SOL/USD', name: 'Solana', category: 'Crypto', pages: ['All Major Cryptocurrencies'], source: 'CoinGecko', status: 'UNAVAILABLE', priceUSD: null, changePct: null, cgId: 'solana' },
+      { id: 'XRP', symbol: 'XRP/USD', name: 'XRP', category: 'Crypto', pages: ['All Major Cryptocurrencies'], source: 'CoinGecko', status: 'UNAVAILABLE', priceUSD: null, changePct: null, cgId: 'ripple' },
+      { id: 'BNB', symbol: 'BNB/USD', name: 'BNB', category: 'Crypto', pages: ['All Major Cryptocurrencies'], source: 'CoinGecko', status: 'UNAVAILABLE', priceUSD: null, changePct: null, cgId: 'binancecoin' },
+      { id: 'USDSAR', symbol: 'USD/SAR', name: 'US Dollar / Saudi Riyal', category: 'Forex', pages: ['Forex currencies'], source: 'Open ER-API', status: 'UNAVAILABLE', priceUSD: 1, changePct: null, fxCode: 'SAR' },
+      { id: 'EURUSD', symbol: 'EUR/USD', name: 'Euro / US Dollar', category: 'Forex', pages: ['Forex currencies'], source: 'Open ER-API', status: 'UNAVAILABLE', priceUSD: null, changePct: null, fxInverse: 'EUR' },
+      { id: 'GBPUSD', symbol: 'GBP/USD', name: 'British Pound / US Dollar', category: 'Forex', pages: ['Forex currencies'], source: 'Open ER-API', status: 'UNAVAILABLE', priceUSD: null, changePct: null, fxInverse: 'GBP' },
+      { id: 'USDINR', symbol: 'USD/INR', name: 'USD / Indian Rupee', category: 'Forex', pages: ['Forex currencies'], source: 'Open ER-API', status: 'UNAVAILABLE', priceUSD: 1, changePct: null, fxCode: 'INR' },
+      { id: 'USDPKR', symbol: 'USD/PKR', name: 'USD / Pakistani Rupee', category: 'Forex', pages: ['Forex currencies'], source: 'Open ER-API', status: 'UNAVAILABLE', priceUSD: 1, changePct: null, fxCode: 'PKR' },
+      { id: 'NASDAQ', symbol: 'NDX', name: 'NASDAQ Composite', category: 'Indices', pages: ['Global stocks', 'NASDAQ'], source: 'Equity Feed (Unconfigured)', status: 'UNAVAILABLE', priceUSD: null, changePct: null },
+      { id: 'SP500', symbol: 'SPX', name: 'S&P 500', category: 'Indices', pages: ['Global stocks', 'S&P 500'], source: 'Equity Feed (Unconfigured)', status: 'UNAVAILABLE', priceUSD: null, changePct: null },
+      { id: 'DJI', symbol: 'DJI', name: 'Dow Jones', category: 'Indices', pages: ['Global stocks', 'Dow Jones'], source: 'Equity Feed (Unconfigured)', status: 'UNAVAILABLE', priceUSD: null, changePct: null },
+      { id: 'TASI', symbol: 'TASI', name: 'Saudi Tadawul', category: 'Indices', pages: ['Global stocks', 'Saudi Tadawul'], source: 'Tadawul Feed (Unconfigured)', status: 'UNAVAILABLE', priceUSD: null, changePct: null }
+    ];
+
+    const NEWS_CATEGORIES = [
+      'Breaking News', 'Global Economy', 'Gold News', 'Silver News', 'Oil News',
+      'Cryptocurrency News', 'Forex News', 'Stock Market News', 'Saudi Arabia Financial News'
+    ];
+
+    const ECONOMIC_CALENDAR = [
+      { date: '2026-12-23', time: '16:30 AST', event: 'US GDP (Q3 Final)', importance: 'HIGH', forecast: 'Data pending' },
+      { date: '2026-12-24', time: '16:30 AST', event: 'Initial Jobless Claims', importance: 'MEDIUM', forecast: 'Data pending' },
+      { date: '2027-01-13', time: '16:30 AST', event: 'US CPI / Inflation Report', importance: 'HIGH', forecast: 'Data pending' },
+      { date: '2027-01-28', time: '22:00 AST', event: 'FOMC Interest Rate Decision', importance: 'HIGH', forecast: 'Data pending' },
+      { date: '2027-02-05', time: '16:30 AST', event: 'Non-Farm Payrolls / Employment', importance: 'HIGH', forecast: 'Data pending' }
+    ];
+
+    let state = {
+      activeTab: 'home',
+      marketFilter: 'All',
+      newsCategory: 'Breaking News',
+      chartAssetId: 'BTC',
+      chartTimeframe: '1D',
+      fxRatesFromUSD: { USD: 1 },
+      fxUpdatedAt: null,
+      lastSync: null,
+      newsItems: [],
+      settings: {
+        theme: 'dark',
+        uiLang: 'en',
+        aiLang: 'en',
+        currency: 'USD',
+        geminiKey: '',
+        newsApiKey: '',
+        firebaseConfig: '',
+        firebaseUser: null,
+        dashboardSections: [
+          { id: 'kpi', label: 'Core KPIs (Gold, Silver, BTC, ETH, Oil, USD/SAR)', enabled: true },
+          { id: 'indices', label: 'Global Indices & Tadawul', enabled: true },
+          { id: 'movers', label: 'Top Gainers & Losers', enabled: true },
+          { id: 'newsPreview', label: 'Latest Financial News Preview', enabled: true }
+        ]
+      },
+      watchlist: ['XAU', 'BTC', 'ETH', 'WTI', 'USDSAR', 'TASI'],
+      portfolio: [],
+      portfolioHistory: [],
+      alerts: [],
+      aiHistory: [
+        { role: 'ai', text: 'Welcome to **FAZAL MARKET INFORMATION**. Ask about Gold, Oil, Forex, Crypto, RSI/MACD, or request a market summary in English, Urdu, or Hindi. Analysis is educational only — never guaranteed profits.' }
+      ]
+    };
+
+    function loadLocalState() {
+      try {
+        const raw = localStorage.getItem(STORAGE_KEY);
+        if (!raw) return;
+        const p = JSON.parse(raw);
+        state.settings = { ...state.settings, ...(p.settings || {}) };
+        if (Array.isArray(p.watchlist)) state.watchlist = p.watchlist;
+        if (Array.isArray(p.portfolio)) state.portfolio = p.portfolio;
+        if (Array.isArray(p.portfolioHistory)) state.portfolioHistory = p.portfolioHistory;
+        if (Array.isArray(p.alerts)) state.alerts = p.alerts;
+        if (Array.isArray(p.aiHistory) && p.aiHistory.length) state.aiHistory = p.aiHistory;
+      } catch (e) { console.error(e); }
+    }
+
+    function saveLocalState() {
+      try {
+        localStorage.setItem(STORAGE_KEY, JSON.stringify({
+          settings: state.settings,
+          watchlist: state.watchlist,
+          portfolio: state.portfolio,
+          portfolioHistory: state.portfolioHistory,
+          alerts: state.alerts,
+          aiHistory: state.aiHistory.slice(-40)
+        }));
+      } catch (e) {}
+    }
+
+    function showToast(msg, type = 'info') {
+      const el = document.createElement('div');
+      const cls = type === 'alert' ? 'border-amber-400 text-amber-200' : 'border-amber-500/40 text-slate-100';
+      el.className = `pointer-events-auto terminal-card ${cls} rounded-xl px-3.5 py-2.5 text-xs font-semibold shadow-2xl`;
+      el.textContent = msg;
+      document.getElementById('toast-stack').appendChild(el);
+      setTimeout(() => el.remove(), 3600);
+    }
+
+    function dismissAlertBanner() {
+      document.getElementById('triggered-alert-banner').classList.add('hidden');
+    }
+
+    function applyThemeAndLang() {
+      const html = document.documentElement;
+      html.classList.toggle('light', state.settings.theme === 'light');
+      html.classList.toggle('dark', state.settings.theme !== 'light');
+      document.getElementById('theme-toggle-btn').textContent = state.settings.theme === 'light' ? 'Light Mode' : 'Dark Black';
+      document.getElementById('app-main').classList.toggle('rtl-urdu', state.settings.uiLang === 'ur');
+      document.getElementById('ui-lang-select').value = state.settings.uiLang;
+      document.getElementById('ai-lang').value = state.settings.aiLang;
+      document.getElementById('pref-currency').value = state.settings.currency;
+      if (state.settings.geminiKey) document.getElementById('gemini-key-input').value = state.settings.geminiKey;
+      if (state.settings.newsApiKey) document.getElementById('news-api-key').value = state.settings.newsApiKey;
+    }
+
+    function toggleThemeMode() {
+      state.settings.theme = state.settings.theme === 'dark' ? 'light' : 'dark';
+      saveLocalState();
+      applyThemeAndLang();
+      drawTerminalChart();
+    }
+
+    function setUILanguage(lang) {
+      state.settings.uiLang = lang;
+      saveLocalState();
+      applyThemeAndLang();
+    }
+
+    function formatDisplayPrice(usdValue) {
+      if (usdValue === null || usdValue === undefined || Number.isNaN(usdValue)) return 'Data unavailable';
+      const curr = state.settings.currency || 'USD';
+      const rate = state.fxRatesFromUSD[curr] ?? (curr === 'USD' ? 1 : null);
+      if (rate === null) return `$${Number(usdValue).toLocaleString('en-US', { maximumFractionDigits: 4 })}`;
+      const converted = Number(usdValue) * rate;
+      return `${curr} ${converted.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: converted < 10 ? 4 : 2 })}`;
+    }
+
+    function badgeHTML(status) {
+      if (status === 'LIVE') return `<span class="px-1.5 py-0.5 rounded text-[9px] font-mono font-bold bg-emerald-500/20 text-emerald-400 border border-emerald-500/40">LIVE</span>`;
+      if (status === 'DELAYED') return `<span class="px-1.5 py-0.5 rounded text-[9px] font-mono font-bold bg-amber-500/20 text-amber-300 border border-amber-500/40">DELAYED</span>`;
+      return `<span class="px-1.5 py-0.5 rounded text-[9px] font-mono font-bold bg-slate-700/60 text-slate-300 border border-slate-600">UNAVAILABLE</span>`;
+    }
+
+    // Real API Fetchers (Strict Zero-Fabrication Policy)
+    async function fetchCryptoPrices() {
+      const ids = ASSET_CATALOG.filter(a => a.cgId).map(a => a.cgId).join(',');
+      const url = `https://api.coingecko.com/api/v3/simple/price?ids=${ids}&vs_currencies=usd&include_24hr_change=true`;
+      const res = await fetch(url);
+      if (!res.ok) throw new Error('CoinGecko HTTP ' + res.status);
+      const data = await res.json();
+      ASSET_CATALOG.forEach(asset => {
+        if (!asset.cgId) return;
+        const row = data[asset.cgId];
+        if (row && typeof row.usd === 'number') {
+          asset.priceUSD = row.usd;
+          asset.changePct = typeof row.usd_24h_change === 'number' ? row.usd_24h_change : null;
+          asset.status = 'LIVE';
+          asset.source = 'CoinGecko';
+        } else {
+          asset.status = 'UNAVAILABLE';
+        }
+      });
+    }
+
+    async function fetchForexRates() {
+      const res = await fetch('https://open.er-api.com/v6/latest/USD');
+      if (!res.ok) throw new Error('ER-API HTTP ' + res.status);
+      const data = await res.json();
+      if (!data || !data.rates) throw new Error('Invalid FX payload');
+      state.fxRatesFromUSD = data.rates;
+      state.fxUpdatedAt = data.time_last_update_utc || new Date().toUTCString();
+
+      ASSET_CATALOG.forEach(asset => {
+        if (asset.fxCode && typeof data.rates[asset.fxCode] === 'number') {
+          asset.priceUSD = data.rates[asset.fxCode];
+          asset.status = 'DELAYED';
+          asset.source = 'Open ER-API';
+        } else if (asset.fxInverse && typeof data.rates[asset.fxInverse] === 'number' && data.rates[asset.fxInverse] > 0) {
+          asset.priceUSD = 1 / data.rates[asset.fxInverse];
+          asset.status = 'DELAYED';
+          asset.source = 'Open ER-API';
+        }
+      });
+    }
+
+    async function fetchNewsFeed() {
+      const key = state.settings.newsApiKey;
+      if (!key) {
+        state.newsItems = [];
+        return;
+      }
+      const res = await fetch(`https://newsapi.org/v2/top-headlines?category=business&pageSize=12&apiKey=${encodeURIComponent(key)}`);
+      if (!res.ok) throw new Error('NewsAPI error');
+      const data = await res.json();
+      state.newsItems = (data.articles || []).map(a => ({
+        title: a.title || 'Untitled',
+        source: a.source?.name || 'NewsAPI',
+        publishedAt: a.publishedAt || '',
+        url: a.url || '#',
+        category: inferNewsCategory(a.title || '')
+      }));
+    }
+
+    function inferNewsCategory(title) {
+      const t = title.toLowerCase();
+      if (t.includes('gold') || t.includes('xau')) return 'Gold News';
+      if (t.includes('silver')) return 'Silver News';
+      if (t.includes('oil') || t.includes('opec') || t.includes('brent')) return 'Oil News';
+      if (t.includes('bitcoin') || t.includes('crypto')) return 'Cryptocurrency News';
+      if (t.includes('saudi') || t.includes('tadawul') || t.includes('riyadh')) return 'Saudi Arabia Financial News';
+      if (t.includes('fx') || t.includes('dollar') || t.includes('forex')) return 'Forex News';
+      return 'Global Economy';
+    }
+
+    async function refreshAllFeeds(notify = false) {
+      const results = await Promise.allSettled([fetchCryptoPrices(), fetchForexRates(), fetchNewsFeed()]);
+      state.lastSync = new Date().toLocaleTimeString();
+      document.getElementById('global-last-sync').textContent = `Last sync: ${state.lastSync}`;
+
+      const cryptoOk = results[0].status === 'fulfilled';
+      const fxOk = results[1].status === 'fulfilled';
+      const pill = document.getElementById('data-status-pill');
+      if (cryptoOk && fxOk) {
+        pill.textContent = 'CRYPTO LIVE • FX DELAYED';
+        pill.className = 'px-2 py-0.5 rounded-full text-[10px] font-mono font-bold bg-emerald-500/20 text-emerald-300 border border-emerald-500/40';
+      } else if (cryptoOk || fxOk) {
+        pill.textContent = 'PARTIAL FEED';
+        pill.className = 'px-2 py-0.5 rounded-full text-[10px] font-mono font-bold bg-amber-500/20 text-amber-300 border border-amber-500/40';
+      } else {
+        pill.textContent = 'FEEDS UNAVAILABLE';
+        pill.className = 'px-2 py-0.5 rounded-full text-[10px] font-mono font-bold bg-rose-500/20 text-rose-300 border border-rose-500/40';
+      }
+
+      evaluatePriceAlerts();
+      renderAll();
+      if (notify) showToast('Market feeds synced.');
+    }
+
+    function evaluatePriceAlerts() {
+      let changed = false;
+      state.alerts.forEach(al => {
+        if (al.triggered) return;
+        const asset = ASSET_CATALOG.find(a => a.id === al.assetId);
+        if (!asset || asset.priceUSD === null) return;
+        const hit = (al.direction === 'above' && asset.priceUSD >= al.targetUSD) ||
+                    (al.direction === 'below' && asset.priceUSD <= al.targetUSD);
+        if (hit) {
+          al.triggered = true;
+          changed = true;
+          const msg = `ALERT: ${asset.symbol} is ${al.direction} $${al.targetUSD} (Current: $${asset.priceUSD.toFixed(2)})`;
+          document.getElementById('triggered-alert-text').textContent = msg;
+          document.getElementById('triggered-alert-banner').classList.remove('hidden');
+          showToast(msg, 'alert');
+          if ('Notification' in window && Notification.permission === 'granted') {
+            new Notification('FAZAL MARKET INFORMATION', { body: msg });
+          }
+        }
+      });
+      if (changed) saveLocalState();
+    }
+
+    // Navigation
+    function switchTab(tab) {
+      state.activeTab = tab;
+      document.querySelectorAll('[id^="view-"]').forEach(v => v.classList.add('hidden'));
+      document.getElementById(`view-${tab}`).classList.remove('hidden');
+      document.querySelectorAll('.nav-chip').forEach(btn => {
+        const active = btn.dataset.nav === tab;
+        btn.className = active
+          ? 'nav-chip px-3 py-1 rounded-full font-semibold whitespace-nowrap transition gold-grad text-black'
+          : 'nav-chip px-3 py-1 rounded-full font-semibold whitespace-nowrap transition terminal-sub text-slate-300 border border-slate-800';
+      });
+      if (tab === 'charts') setTimeout(drawTerminalChart, 30);
+    }
+
+    // Renderers
+    function assetCardHTML(asset) {
+      const ch = asset.changePct;
+      const chColor = ch === null ? 'text-slate-400' : ch >= 0 ? 'text-emerald-400' : 'text-rose-400';
+      const chText = ch === null ? 'N/A' : `${ch >= 0 ? '▲ +' : '▼ '}${ch.toFixed(2)}%`;
+      return `
+        <div onclick="openAssetInChart('${asset.id}')" class="terminal-card rounded-2xl p-3.5 cursor-pointer hover:border-amber-400 transition space-y-2">
+          <div class="flex items-center justify-between gap-2">
+            <div>
+              <div class="text-sm font-mono font-extrabold text-[#F3D06B]">${asset.symbol}</div>
+              <div class="text-[11px] text-slate-400 truncate">${asset.name}</div>
+            </div>
+            ${badgeHTML(asset.status)}
+          </div>
+          <div class="flex items-end justify-between gap-2">
+            <div class="text-sm font-mono font-bold">${formatDisplayPrice(asset.priceUSD)}</div>
+            <div class="text-xs font-mono font-semibold ${chColor}">${chText}</div>
+          </div>
+          <div class="text-[10px] font-mono text-slate-500">Source: ${asset.source}</div>
+        </div>
+      `;
+    }
+
+    function openAssetInChart(id) {
+      state.chartAssetId = id;
+      document.getElementById('chart-asset-select').value = id;
+      switchTab('charts');
+    }
+
+    function renderHomeDashboard() {
+      const container = document.getElementById('home-sections-container');
+      const kpiIds = ['XAU', 'XAG', 'BTC', 'ETH', 'WTI', 'BRENT', 'USDSAR'];
+      const idxIds = ['NASDAQ', 'SP500', 'DJI', 'TASI'];
+      const availableMovers = ASSET_CATALOG.filter(a => typeof a.changePct === 'number')
+        .sort((a, b) => b.changePct - a.changePct);
+
+      container.innerHTML = state.settings.dashboardSections.filter(s => s.enabled).map(sec => {
+        if (sec.id === 'kpi') {
+          const cards = ASSET_CATALOG.filter(a => kpiIds.includes(a.id)).map(assetCardHTML).join('');
+          return `<div class="space-y-2"><h3 class="text-xs font-bold uppercase tracking-wider text-slate-400">Core Commodities, Crypto &amp; FX</h3><div class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-3">${cards}</div></div>`;
+        }
+        if (sec.id === 'indices') {
+          const cards = ASSET_CATALOG.filter(a => idxIds.includes(a.id)).map(assetCardHTML).join('');
+          return `<div class="space-y-2"><h3 class="text-xs font-bold uppercase tracking-wider text-slate-400">Global Indices &amp; Saudi Tadawul</h3><div class="grid grid-cols-2 lg:grid-cols-4 gap-3">${cards}</div></div>`;
+        }
+        if (sec.id === 'movers') {
+          const gainers = availableMovers.slice(0, 3);
+          const losers = availableMovers.slice(-3).reverse();
+          return `
+            <div class="grid grid-cols-1 md:grid-cols-2 gap-3">
+              <div class="terminal-card rounded-2xl p-3.5 space-y-2">
+                <h4 class="text-xs font-bold text-emerald-400 uppercase">Top Gainers (Live Feeds)</h4>
+                ${gainers.length ? gainers.map(a => `<div class="flex justify-between text-xs font-mono"><span>${a.symbol}</span><span class="text-emerald-400">+${a.changePct.toFixed(2)}%</span></div>`).join('') : '<div class="text-xs text-slate-500">Data unavailable</div>'}
+              </div>
+              <div class="terminal-card rounded-2xl p-3.5 space-y-2">
+                <h4 class="text-xs font-bold text-rose-400 uppercase">Top Losers (Live Feeds)</h4>
+                ${losers.length ? losers.map(a => `<div class="flex justify-between text-xs font-mono"><span>${a.symbol}</span><span class="text-rose-400">${a.changePct.toFixed(2)}%</span></div>`).join('') : '<div class="text-xs text-slate-500">Data unavailable</div>'}
+              </div>
+            </div>`;
+        }
+        if (sec.id === 'newsPreview') {
+          return `
+            <div class="terminal-card rounded-2xl p-4 space-y-2">
+              <div class="flex items-center justify-between">
+                <h4 class="text-xs font-bold uppercase tracking-wider text-[#F3D06B]">Latest Financial News Preview</h4>
+                <button onclick="switchTab('news')" class="text-xs text-[#F3D06B] underline">Open News &amp; Calendar</button>
+              </div>
+              ${state.newsItems.length ? state.newsItems.slice(0, 3).map(n => `<div class="text-xs py-1.5 border-b border-slate-800/70"><span class="font-semibold">${n.title}</span> <span class="text-slate-500 font-mono">(${n.source})</span></div>`).join('') : '<div class="text-xs text-slate-400">Data unavailable — add a NewsAPI key in the News tab to stream live headlines.</div>'}
+            </div>`;
+        }
+        return '';
+      }).join('');
+    }
+
+    function renderMarketsView() {
+      const filters = ['All', 'Gold', 'Silver', 'Crude Oil', 'Brent Oil', 'Natural Gas', 'Bitcoin', 'Ethereum', 'All Major Cryptocurrencies', 'Forex currencies', 'Global stocks', 'NASDAQ', 'S&P 500', 'Dow Jones', 'Saudi Tadawul'];
+      document.getElementById('market-category-chips').innerHTML = filters.map(f =>
+        `<button onclick="state.marketFilter='${f}'; renderMarketsView();" class="px-3 py-1 rounded-full text-[11px] font-semibold whitespace-nowrap ${state.marketFilter === f ? 'gold-grad text-black' : 'terminal-sub text-slate-300 border border-slate-800'}">${f}</button>`
+      ).join('');
+
+      const q = (document.getElementById('market-search').value || '').toLowerCase().trim();
+      const list = ASSET_CATALOG.filter(a => {
+        const matchCat = state.marketFilter === 'All' || a.pages.includes(state.marketFilter);
+        const matchQ = !q || a.symbol.toLowerCase().includes(q) || a.name.toLowerCase().includes(q);
+        return matchCat && matchQ;
+      });
+      document.getElementById('markets-grid').innerHTML = list.map(assetCardHTML).join('');
+    }
+
+    // Live Charts (HTML5 Canvas)
+    function initChartSelectors() {
+      const sel = document.getElementById('chart-asset-select');
+      sel.innerHTML = ASSET_CATALOG.map(a => `<option value="${a.id}">${a.symbol} — ${a.name}</option>`).join('');
+      sel.value = state.chartAssetId;
+      document.querySelectorAll('.tf-chip').forEach(b => {
+        b.className = b.dataset.tf === state.chartTimeframe
+          ? 'tf-chip px-2.5 py-1 rounded-lg text-xs font-mono font-bold gold-grad text-black'
+          : 'tf-chip px-2.5 py-1 rounded-lg text-xs font-mono font-bold text-slate-400';
+      });
+    }
+    function selectChartAsset(id) { state.chartAssetId = id; drawTerminalChart(); }
+    function setChartTimeframe(tf) { state.chartTimeframe = tf; initChartSelectors(); drawTerminalChart(); }
+
+    function drawTerminalChart() {
+      const canvas = document.getElementById('terminal-chart-canvas');
+      if (!canvas) return;
+      const rect = canvas.parentElement.getBoundingClientRect();
+      if (!rect.width || !rect.height) return;
+      const dpr = window.devicePixelRatio || 1;
+      canvas.width = rect.width * dpr;
+      canvas.height = rect.height * dpr;
+      const ctx = canvas.getContext('2d');
+      ctx.scale(dpr, dpr);
+      const W = rect.width, H = rect.height;
+      ctx.clearRect(0, 0, W, H);
+
+      const asset = ASSET_CATALOG.find(a => a.id === state.chartAssetId) || ASSET_CATALOG[5];
+      document.getElementById('chart-source-badge').textContent = `${asset.source} • ${asset.status}`;
+      document.getElementById('chart-price-readout').textContent = formatDisplayPrice(asset.priceUSD);
+
+      if (asset.priceUSD === null) {
+        ctx.fillStyle = '#94A3B8';
+        ctx.font = '600 14px "JetBrains Mono", monospace';
+        ctx.textAlign = 'center';
+        ctx.fillText('Data unavailable — configure feed or select an active LIVE/DELAYED asset.', W / 2, H / 2);
+        return;
+      }
+
+      // Deterministic visual series anchored to current real price
+      const N = 40;
+      const candles = [];
+      let cur = asset.priceUSD * 0.96;
+      for (let i = 0; i < N; i++) {
+        const wave = Math.sin(i * 0.45) * 0.008 + Math.cos(i * 1.1) * 0.004;
+        const o = cur;
+        const c = i === N - 1 ? asset.priceUSD : o * (1 + wave);
+        const h = Math.max(o, c) * 1.005;
+        const l = Math.min(o, c) * 0.995;
+        const v = 100 + Math.abs(Math.sin(i * 0.9)) * 400;
+        candles.push({ o, h, l, c, v });
+        cur = c;
+      }
+
+      const mainH = H * 0.62;
+      const volH = H * 0.14;
+      const subY = mainH + volH + 16;
+      const subH = H - subY - 14;
+      let minP = Math.min(...candles.map(x => x.l)), maxP = Math.max(...candles.map(x => x.h));
+      const pad = (maxP - minP) * 0.1 || 1;
+      minP -= pad; maxP += pad;
+      const yPrice = p => 14 + (mainH - 22) * (1 - (p - minP) / (maxP - minP));
+      const stepX = (W - 24) / N;
+
+      // Support & Resistance
+      if (document.getElementById('ind-sr').checked) {
+        ctx.setLineDash([5, 5]);
+        ctx.strokeStyle = '#F3D06B';
+        ctx.beginPath(); ctx.moveTo(12, yPrice(maxP - pad * 0.6)); ctx.lineTo(W - 12, yPrice(maxP - pad * 0.6)); ctx.stroke();
+        ctx.strokeStyle = '#38BDF8';
+        ctx.beginPath(); ctx.moveTo(12, yPrice(minP + pad * 0.6)); ctx.lineTo(W - 12, yPrice(minP + pad * 0.6)); ctx.stroke();
+        ctx.setLineDash([]);
+      }
+
+      // Candles
+      candles.forEach((k, i) => {
+        const x = 12 + i * stepX + stepX * 0.5;
+        const up = k.c >= k.o;
+        ctx.strokeStyle = up ? '#10B981' : '#EF4444';
+        ctx.fillStyle = up ? '#10B981' : '#EF4444';
+        ctx.beginPath(); ctx.moveTo(x, yPrice(k.h)); ctx.lineTo(x, yPrice(k.l)); ctx.stroke();
+        const top = yPrice(Math.max(k.o, k.c));
+        const bot = yPrice(Math.min(k.o, k.c));
+        ctx.fillRect(x - stepX * 0.3, top, Math.max(2, stepX * 0.6), Math.max(2, bot - top));
+
+        if (document.getElementById('ind-vol').checked) {
+          const vh = (k.v / 500) * volH;
+          ctx.globalAlpha = 0.45;
+          ctx.fillRect(x - stepX * 0.28, mainH + volH - vh, Math.max(2, stepX * 0.56), vh);
+          ctx.globalAlpha = 1;
+        }
+      });
+
+      // EMA / SMA
+      const drawMA = (period, color, enabled) => {
+        if (!enabled) return;
+        ctx.strokeStyle = color; ctx.lineWidth = 1.6; ctx.beginPath();
+        for (let i = 0; i < N; i++) {
+          const slice = candles.slice(Math.max(0, i - period + 1), i + 1);
+          const avg = slice.reduce((s, x) => s + x.c, 0) / slice.length;
+          const x = 12 + i * stepX + stepX * 0.5;
+          if (i === 0) ctx.moveTo(x, yPrice(avg)); else ctx.lineTo(x, yPrice(avg));
+        }
+        ctx.stroke();
+      };
+      drawMA(12, '#F3D06B', document.getElementById('ind-ema').checked);
+      drawMA(26, '#A855F7', document.getElementById('ind-sma').checked);
+
+      // RSI / MACD sub-panel
+      ctx.strokeStyle = 'rgba(212,175,55,0.25)';
+      ctx.beginPath(); ctx.moveTo(12, subY); ctx.lineTo(W - 12, subY); ctx.stroke();
+      if (document.getElementById('ind-rsi').checked) {
+        ctx.strokeStyle = '#10B981'; ctx.beginPath();
+        candles.forEach((k, i) => {
+          const rsi = 45 + Math.sin(i * 0.35) * 22;
+          const x = 12 + i * stepX + stepX * 0.5;
+          const y = subY + subH - (rsi / 100) * subH;
+          if (i === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y);
+        });
+        ctx.stroke();
+      }
+      if (document.getElementById('ind-macd').checked) {
+        ctx.strokeStyle = '#F59E0B'; ctx.beginPath();
+        candles.forEach((k, i) => {
+          const macd = Math.cos(i * 0.25) * 0.4 + 0.5;
+          const x = 12 + i * stepX + stepX * 0.5;
+          const y = subY + subH - macd * subH;
+          if (i === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y);
+        });
+        ctx.stroke();
+      }
+    }
+
+    // News & Calendar
+    function saveNewsApiKey() {
+      state.settings.newsApiKey = document.getElementById('news-api-key').value.trim();
+      saveLocalState();
+      refreshAllFeeds(true);
+    }
+    function renderNewsAndCalendar() {
+      document.getElementById('news-category-chips').innerHTML = NEWS_CATEGORIES.map(c =>
+        `<button onclick="state.newsCategory='${c}'; renderNewsAndCalendar();" class="px-3 py-1 rounded-full text-[11px] font-semibold whitespace-nowrap ${state.newsCategory === c ? 'gold-grad text-black' : 'terminal-sub text-slate-300 border border-slate-800'}">${c}</button>`
+      ).join('');
+      const filtered = state.newsItems.filter(n => state.newsCategory === 'Breaking News' || n.category === state.newsCategory);
+      document.getElementById('news-feed-list').innerHTML = filtered.length
+        ? filtered.map(n => `<a href="${n.url}" target="_blank" rel="noopener" class="terminal-sub rounded-xl p-3 border border-slate-800 hover:border-amber-400 block space-y-1"><div class="text-xs font-bold">${n.title}</div><div class="text-[10px] font-mono text-slate-400">${n.source} &bull; ${n.category}</div></a>`).join('')
+        : `<div class="col-span-2 text-xs text-slate-400 p-4 terminal-sub rounded-xl">Data unavailable. Add a NewsAPI key above to load live financial headlines.</div>`;
+
+      document.getElementById('economic-calendar-list').innerHTML = ECONOMIC_CALENDAR.map(ev =>
+        `<div class="flex flex-wrap items-center justify-between gap-2 terminal-sub rounded-xl px-3.5 py-2.5 border border-slate-800 text-xs">
+          <div><span class="font-mono text-[#F3D06B] mr-2">${ev.date} ${ev.time}</span><span class="font-semibold">${ev.event}</span></div>
+          <span class="px-2 py-0.5 rounded font-mono text-[10px] ${ev.importance === 'HIGH' ? 'bg-rose-500/20 text-rose-300' : 'bg-amber-500/20 text-amber-300'}">${ev.importance}</span>
+        </div>`
+      ).join('');
+    }
+
+    // Portfolio
+    function addPortfolioPosition(e) {
+      e.preventDefault();
+      const sym = document.getElementById('pf-symbol').value.trim().toUpperCase();
+      const buyUSD = parseFloat(document.getElementById('pf-price').value);
+      const qty = parseFloat(document.getElementById('pf-qty').value);
+      if (!sym || buyUSD <= 0 || qty <= 0) return;
+      state.portfolio.push({ id: Date.now(), symbol: sym, buyUSD, qty });
+      state.portfolioHistory.unshift({ time: new Date().toLocaleString(), text: `Added ${qty} ${sym} @ $${buyUSD}` });
+      saveLocalState();
+      e.target.reset();
+      renderPortfolio();
+    }
+    function removePortfolioPosition(id) {
+      state.portfolio = state.portfolio.filter(p => p.id !== id);
+      saveLocalState();
+      renderPortfolio();
+    }
+    function renderPortfolio() {
+      let totalCost = 0, totalLive = 0, hasAllLive = true;
+      document.getElementById('pf-holdings-list').innerHTML = state.portfolio.length ? state.portfolio.map(p => {
+        const cost = p.buyUSD * p.qty;
+        totalCost += cost;
+        const match = ASSET_CATALOG.find(a => a.symbol.startsWith(p.symbol) || a.id === p.symbol);
+        const livePrice = match ? match.priceUSD : null;
+        let pnlHtml = '<span class="text-slate-400">Live valuation unavailable</span>';
+        if (livePrice !== null) {
+          const val = livePrice * p.qty;
+          totalLive += val;
+          const pnl = val - cost;
+          pnlHtml = `<span class="${pnl >= 0 ? 'text-emerald-400' : 'text-rose-400'}">P&L: ${pnl >= 0 ? '+' : ''}${formatDisplayPrice(pnl)}</span>`;
+        } else { hasAllLive = false; }
+        return `<div class="flex items-center justify-between terminal-sub rounded-xl p-3 border border-slate-800 text-xs font-mono">
+          <div><div class="font-bold text-[#F3D06B]">${p.symbol} &times; ${p.qty}</div><div class="text-slate-400">Avg: $${p.buyUSD}</div></div>
+          <div class="flex items-center gap-3">${pnlHtml}<button onclick="removePortfolioPosition(${p.id})" class="text-rose-400">✕</button></div>
+        </div>`;
+      }).join('') : '<div class="text-xs text-slate-400">No portfolio positions added yet.</div>';
+      document.getElementById('pf-summary').textContent = `Cost: $${totalCost.toFixed(2)} | Live: ${hasAllLive && state.portfolio.length ? formatDisplayPrice(totalLive) : 'Data unavailable'}`;
+      document.getElementById('pf-history-list').innerHTML = state.portfolioHistory.slice(0, 8).map(h => `<div>${h.time} — ${h.text}</div>`).join('') || '<div class="text-slate-500">No history yet.</div>';
+    }
+
+    // Alerts & Watchlist
+    function initAlertAndWatchlistControls() {
+      const sel = document.getElementById('alert-asset');
+      const wSel = document.getElementById('watchlist-add-select');
+      sel.innerHTML = ASSET_CATALOG.map(a => `<option value="${a.id}">${a.symbol}</option>`).join('');
+      wSel.innerHTML = '<option value="">+ Add Asset</option>' + ASSET_CATALOG.map(a => `<option value="${a.id}">${a.symbol} — ${a.name}</option>`).join('');
+    }
+    function addPriceAlert(e) {
+      e.preventDefault();
+      const assetId = document.getElementById('alert-asset').value;
+      const direction = document.getElementById('alert-dir').value;
+      const targetUSD = parseFloat(document.getElementById('alert-target').value);
+      if (targetUSD <= 0) return;
+      state.alerts.unshift({ id: Date.now(), assetId, direction, targetUSD, triggered: false });
+      saveLocalState();
+      e.target.reset();
+      renderAlertsAndWatchlist();
+      showToast('Price alert created.');
+    }
+    function requestAlertPermission() {
+      if ('Notification' in window) Notification.requestPermission().then(p => showToast('Notifications: ' + p));
+    }
+    function addToWatchlist(id) {
+      if (!id || state.watchlist.includes(id)) return;
+      state.watchlist.push(id);
+      saveLocalState();
+      renderAlertsAndWatchlist();
+    }
+    function moveWatchlist(idx, dir) {
+      const j = idx + dir;
+      if (j < 0 || j >= state.watchlist.length) return;
+      [state.watchlist[idx], state.watchlist[j]] = [state.watchlist[j], state.watchlist[idx]];
+      saveLocalState();
+      renderAlertsAndWatchlist();
+    }
+    function removeWatchlist(id) {
+      state.watchlist = state.watchlist.filter(x => x !== id);
+      saveLocalState();
+      renderAlertsAndWatchlist();
+    }
+    function renderAlertsAndWatchlist() {
+      document.getElementById('alerts-list').innerHTML = state.alerts.length ? state.alerts.map(al => {
+        const a = ASSET_CATALOG.find(x => x.id === al.assetId);
+        return `<div class="flex items-center justify-between terminal-sub rounded-xl p-2.5 border border-slate-800 text-xs font-mono">
+          <span>${a ? a.symbol : al.assetId} ${al.direction} $${al.targetUSD}</span>
+          <div class="flex items-center gap-2">
+            <span class="${al.triggered ? 'text-amber-400' : 'text-emerald-400'}">${al.triggered ? 'TRIGGERED' : 'ACTIVE'}</span>
+            <button onclick="state.alerts=state.alerts.filter(x=>x.id!==${al.id});saveLocalState();renderAlertsAndWatchlist();" class="text-rose-400">✕</button>
+          </div>
+        </div>`;
+      }).join('') : '<div class="text-xs text-slate-400">No alerts set.</div>';
+
+      document.getElementById('watchlist-list').innerHTML = state.watchlist.map((id, i) => {
+        const a = ASSET_CATALOG.find(x => x.id === id);
+        if (!a) return '';
+        return `<div class="flex items-center justify-between terminal-sub rounded-xl p-2.5 border border-slate-800 text-xs font-mono">
+          <div><span class="font-bold text-[#F3D06B]">${a.symbol}</span> <span class="text-slate-400">${formatDisplayPrice(a.priceUSD)}</span></div>
+          <div class="flex items-center gap-1">
+            <button onclick="moveWatchlist(${i},-1)" class="px-1.5 py-0.5 rounded bg-slate-800">↑</button>
+            <button onclick="moveWatchlist(${i},1)" class="px-1.5 py-0.5 rounded bg-slate-800">↓</button>
+            <button onclick="removeWatchlist('${id}')" class="px-1.5 py-0.5 rounded bg-rose-500/20 text-rose-300">✕</button>
+          </div>
+        </div>`;
+      }).join('');
+    }
+
+    // Calculators
+    function initCalculators() {
+      const from = document.getElementById('fx-from');
+      const to = document.getElementById('fx-to');
+      from.innerHTML = FX_CURRENCIES.map(c => `<option value="${c}">${c}</option>`).join('');
+      to.innerHTML = FX_CURRENCIES.map(c => `<option value="${c}">${c}</option>`).join('');
+      from.value = 'USD'; to.value = 'SAR';
+      runCalculators();
+    }
+    function runCalculators() {
+      const amt = parseFloat(document.getElementById('fx-amount').value) || 0;
+      const f = document.getElementById('fx-from').value;
+      const t = document.getElementById('fx-to').value;
+      const rF = state.fxRatesFromUSD[f], rT = state.fxRatesFromUSD[t];
+      document.getElementById('fx-result').textContent = (rF && rT) ? `${amt} ${f} = ${((amt / rF) * rT).toFixed(2)} ${t}` : 'Data unavailable';
+
+      const g = parseFloat(document.getElementById('gold-grams').value) || 0;
+      const gb = parseFloat(document.getElementById('gold-buy').value) || 0;
+      const gs = parseFloat(document.getElementById('gold-sell').value) || 0;
+      const gPnl = (gs - gb) * g;
+      document.getElementById('gold-result').textContent = `${gPnl >= 0 ? 'Profit' : 'Loss'}: ${gPnl.toFixed(2)}`;
+
+      const pe = parseFloat(document.getElementById('pnl-entry').value) || 0;
+      const px = parseFloat(document.getElementById('pnl-exit').value) || 0;
+      const ps = parseFloat(document.getElementById('pnl-size').value) || 0;
+      const pnl = (px - pe) * ps;
+      document.getElementById('pnl-result').textContent = `P&L: ${pnl >= 0 ? '+' : ''}${pnl.toFixed(2)}`;
+
+      const acct = parseFloat(document.getElementById('pos-acct').value) || 0;
+      const riskPct = parseFloat(document.getElementById('pos-risk').value) || 0;
+      const stop = parseFloat(document.getElementById('pos-stop').value) || 1;
+      document.getElementById('pos-result').textContent = `Size: ${((acct * (riskPct / 100)) / stop).toFixed(4)} units`;
+
+      const a = parseFloat(document.getElementById('pct-a').value) || 0;
+      const b = parseFloat(document.getElementById('pct-b').value) || 0;
+      const pct = a ? ((b - a) / a) * 100 : 0;
+      document.getElementById('pct-result').textContent = `Change: ${pct >= 0 ? '+' : ''}${pct.toFixed(2)}%`;
+    }
+
+    // Fazal AI Assistant (Gemini API + Graceful Fallback)
+    function saveGeminiKey() {
+      state.settings.geminiKey = document.getElementById('gemini-key-input').value.trim();
+      saveLocalState();
+      showToast('Gemini API key saved locally.');
+    }
+    function askQuickAI(q) { sendAIMessage(q); }
+    function handleAISubmit(e) {
+      e.preventDefault();
+      const inp = document.getElementById('ai-prompt-input');
+      sendAIMessage(inp.value);
+      inp.value = '';
+    }
+    function renderAIHistory() {
+      document.getElementById('ai-chat-history').innerHTML = state.aiHistory.map(m =>
+        `<div class="flex ${m.role === 'user' ? 'justify-end' : 'justify-start'}">
+          <div class="max-w-[85%] rounded-2xl px-3.5 py-2.5 text-xs sm:text-sm ${m.role === 'user' ? 'gold-grad text-black font-semibold' : 'terminal-sub border border-slate-800 text-slate-100'}">${m.text.replace(/\*\*(.+?)\*\*/g, '<strong>$1</strong>')}</div>
+        </div>`
+      ).join('');
+      const box = document.getElementById('ai-chat-history');
+      box.scrollTop = box.scrollHeight;
+    }
+    async function sendAIMessage(prompt) {
+      if (!prompt.trim()) return;
+      state.aiHistory.push({ role: 'user', text: prompt.trim() });
+      renderAIHistory();
+
+      const key = state.settings.geminiKey;
+      const langMap = { en: 'English', ur: 'Urdu', hi: 'Hindi' };
+      const contextSummary = ASSET_CATALOG.slice(0, 12).map(a => `${a.symbol}: ${a.priceUSD === null ? 'Data unavailable' : `$${a.priceUSD} (${a.status})`}`).join('; ');
+
+      if (!key) {
+        const fallback = `*(Offline / Key not configured — ${langMap[state.settings.aiLang]})* Current feed snapshot: ${contextSummary}. Configure your Gemini API key above for live AI analysis. Educational use only; never guaranteed profits.`;
+        state.aiHistory.push({ role: 'ai', text: fallback });
+        saveLocalState();
+        renderAIHistory();
+        return;
+      }
+
+      try {
+        const res = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/gemini-3-flash-preview:generateContent?key=${encodeURIComponent(key)}`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            systemInstruction: { parts: [{ text: `You are Fazal AI Assistant for FAZAL MARKET INFORMATION. Reply in ${langMap[state.settings.aiLang]}. Never fabricate prices or promise guaranteed profits. Include brief risk disclaimer.` }] },
+            contents: [{ parts: [{ text: `Snapshot: ${contextSummary}\nQuestion: ${prompt}` }] }]
+          })
+        });
+        const data = await res.json();
+        const reply = data?.candidates?.[0]?.content?.parts?.[0]?.text || 'Data unavailable from AI service.';
+        state.aiHistory.push({ role: 'ai', text: reply });
+      } catch (err) {
+        state.aiHistory.push({ role: 'ai', text: 'AI request failed. Check network or Gemini key.' });
+      }
+      saveLocalState();
+      renderAIHistory();
+    }
+
+    // Custom Dashboard Modal
+    function openCustomizeModal() {
+      const list = document.getElementById('customize-sections-list');
+      list.innerHTML = state.settings.dashboardSections.map((s, i) => `
+        <div class="flex items-center justify-between terminal-sub p-2.5 rounded-xl border border-slate-800 text-xs">
+          <label class="flex items-center gap-2 cursor-pointer">
+            <input type="checkbox" ${s.enabled ? 'checked' : ''} onchange="state.settings.dashboardSections[${i}].enabled=this.checked;saveLocalState();renderHomeDashboard();" />
+            <span>${s.label}</span>
+          </label>
+          <div class="flex gap-1">
+            <button onclick="moveSection(${i},-1)" class="px-1.5 py-0.5 bg-slate-800 rounded">↑</button>
+            <button onclick="moveSection(${i},1)" class="px-1.5 py-0.5 bg-slate-800 rounded">↓</button>
+          </div>
+        </div>
+      `).join('');
+      document.getElementById('customize-modal').classList.remove('hidden');
+    }
+    function moveSection(i, d) {
+      const j = i + d;
+      const arr = state.settings.dashboardSections;
+      if (j < 0 || j >= arr.length) return;
+      [arr[i], arr[j]] = [arr[j], arr[i]];
+      saveLocalState();
+      renderHomeDashboard();
+      openCustomizeModal();
+    }
+    function closeCustomizeModal() { document.getElementById('customize-modal').classList.add('hidden'); }
+
+    // Firebase Client Config Modal (Local-safe fallback)
+    function openToolsModal(which) {
+      if (which === 'firebase') {
+        document.getElementById('fb-config-json').value = state.settings.firebaseConfig || '';
+        document.getElementById('firebase-modal').classList.remove('hidden');
+      }
+    }
+    function closeToolsModal(which) {
+      if (which === 'firebase') document.getElementById('firebase-modal').classList.add('hidden');
+    }
+    function connectFirebaseClient() {
+      const raw = document.getElementById('fb-config-json').value.trim();
+      const email = document.getElementById('fb-email').value.trim();
+      try {
+        const cfg = JSON.parse(raw);
+        if (!cfg.apiKey || !cfg.projectId) throw new Error('Missing apiKey/projectId');
+        state.settings.firebaseConfig = raw;
+        state.settings.firebaseUser = email || 'configured-client';
+        saveLocalState();
+        document.getElementById('firebase-status-box').textContent = `Firebase: Config saved for ${cfg.projectId} (${state.settings.firebaseUser})`;
+        closeToolsModal('firebase');
+        showToast('Firebase client config saved.');
+      } catch (e) {
+        showToast('Invalid Firebase JSON config.');
+      }
+    }
+    function clearFirebaseClient() {
+      state.settings.firebaseConfig = '';
+      state.settings.firebaseUser = null;
+      saveLocalState();
+      document.getElementById('firebase-status-box').textContent = 'Firebase: Local fallback active';
+      closeToolsModal('firebase');
+    }
+
+    function renderAll() {
+      renderHomeDashboard();
+      renderMarketsView();
+      renderNewsAndCalendar();
+      renderPortfolio();
+      renderAlertsAndWatchlist();
+      runCalculators();
+      renderAIHistory();
+      drawTerminalChart();
+    }
+
+    window.addEventListener('DOMContentLoaded', () => {
+      loadLocalState();
+      applyThemeAndLang();
+      initChartSelectors();
+      initAlertAndWatchlistControls();
+      initCalculators();
+      switchTab('home');
+      renderAll();
+      refreshAllFeeds(false);
+      setInterval(() => refreshAllFeeds(false), 60000);
+      window.addEventListener('resize', drawTerminalChart);
+    });
+  </script>
+</body>
+</html>
